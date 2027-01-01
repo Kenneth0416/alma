@@ -82,7 +82,7 @@ func (x sbExtra) simpleRowH() float32 {
 	if x.questions > 0 {
 		h += 1.625 + line
 	}
-	return h
+	return sbTouchHeight(h)
 }
 
 // projRowH is the project row's height: the 1px border and py 5.2, the
@@ -92,6 +92,9 @@ func (x sbExtra) projRowH(sub bool) float32 {
 	const line = 1 + 10*1.4286
 	if w3On() { // the retro trees keep the two-line row
 		h := float32(2*(1+5.2) + 16.25)
+		if touchMode() {
+			h = 2*sbTouchPadY + 16.25 // includes the border
+		}
 		if sub {
 			h += line
 		}
@@ -104,10 +107,13 @@ func (x sbExtra) projRowH(sub bool) float32 {
 		if x.questions > 0 {
 			h += line
 		}
-		return max(h, 43.9)
+		return sbTouchHeight(max(h, 43.9))
 	}
 	// Magpie's .nav-sub: one line, the time at its end.
 	h := float32(mgNavSubH)
+	if touchMode() {
+		h = 2*sbTouchPadY + 16.25
+	}
 	if x.partner != "" {
 		h += line
 	}
@@ -117,7 +123,7 @@ func (x sbExtra) projRowH(sub bool) float32 {
 	if x.questions > 0 {
 		h += line
 	}
-	return h
+	return sbTouchHeight(h)
 }
 
 // sbPartnerLine is ThreadSplitPartnerLine: mt-px, text-[10px]

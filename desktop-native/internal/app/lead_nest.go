@@ -16,6 +16,7 @@ import (
 
 // leadNestMax is how deep leads/legion trees and forks nest.
 const leadNestMax = 4
+
 type leadNest struct {
 	ver    int
 	built  bool
@@ -223,7 +224,7 @@ func leadNestIndent(d int, gap float32) float32 { return float32(d) * (12 + gap)
 func leadNestConnector(c *ui.Context, p *theme.Palette, rowH float32) {
 	ink := p.Foreground.Alpha(0.16)
 	mid := rowH / 2
-	ui.Box(c.Key("nest-link")).Absolute().Left(-10).Top(-3).Height(mid + 3.5).Width(8.5).
+	ui.Box(c.Key("nest-link")).Absolute().Left(-10).Top(-3).Height(mid+3.5).Width(8.5).
 		BorderWidth(0, 0, 1, 1).BorderColor(ink).Radius(0, 0, 0, 5).PassThrough()
 }
 
@@ -288,7 +289,7 @@ func (a *App) sbFoldStill(key any, over, due bool) bool {
 // lucide's corner-down-right, the way to the rows below. Folded, it says how
 // many there are.
 func sbKidsMark(c *ui.Context, tip string, open bool, kids int, fg ui.Color) (clicked, over bool) {
-	b := ui.ButtonBase(c.Key("lead-fold")).Height(18).MinWidth(sbFoldW+6).Padding(0, 3).Margin(0, -3).Gap(sbNestGap).Radius(radiusSm).
+	b := ui.ButtonBase(c.Key("lead-fold")).Height(sbTouchTarget(18)).MinWidth(sbTouchTarget(sbFoldW+6)).Padding(0, 3).Margin(0, touchDim(-3, 0)).Gap(sbNestGap).Radius(radiusSm).
 		AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Label(tip).Tooltip(tip)
 	over = b.Hovered()
 	col := fg.Alpha(.55)

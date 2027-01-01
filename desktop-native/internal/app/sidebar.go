@@ -103,7 +103,7 @@ func (a *App) sbFooterPad(c *ui.Context, p *theme.Palette, pad ...float32) {
 		if w := row.LayoutBounds().W; w > 0 && f.least > 0 {
 			over = f.least + qq2006FooterGaps - w
 		}
-		row.Height(35).Padding(0, 5).Gap(4)
+		row.Height(sbTouchTarget(35)).Padding(0, 5).Gap(4)
 		f.need += 90 + qq2006FooterW
 		f.icons += 90 + qq2006FooterW
 	}
@@ -111,17 +111,19 @@ func (a *App) sbFooterPad(c *ui.Context, p *theme.Palette, pad ...float32) {
 		more := a.palMoreButton(c, p) // menus_more.go
 		a.palMoreMenu(c, p, more)
 		a.qq2006FooterExtras(c, p, over > qq2006SpeakerW)
-		a.sxSettingsChip(c, p)           // SettingsWindowChip ml-1 (sx_sidebar.go)
-		a.ux28Pill(c, p)                 // ux28_snooze.go: Snoozed N
-		a.bgRunPill(c, p)                // ux_bg_runs.go: background sessions
-		a.ux38Pill(c, p)                 // ux38_archive.go: Archived N
-		a.ux49Dialog(c, p)               // ux49_custom_snooze.go: Snooze until
-		a.ux54Dialog(c, p)               // ux54_pr_checkout.go: Check out pull request
-		a.ux42Filter(c, p)               // ux42_scope_picker.go: filter by project
-		if a.cvUpdateBadgeButton(c, p) { // the update, an icon after More
-			f.need += footGap + iconBtn
-			f.icons += footGap + iconBtn
-		}
+		sbFooterActions(c, 0, func() {
+			a.sxSettingsChip(c, p)           // SettingsWindowChip ml-1 (sx_sidebar.go)
+			a.ux28Pill(c, p)                 // ux28_snooze.go: Snoozed N
+			a.bgRunPill(c, p)                // ux_bg_runs.go: background sessions
+			a.ux38Pill(c, p)                 // ux38_archive.go: Archived N
+			a.ux49Dialog(c, p)               // ux49_custom_snooze.go: Snooze until
+			a.ux54Dialog(c, p)               // ux54_pr_checkout.go: Check out pull request
+			a.ux42Filter(c, p)               // ux42_scope_picker.go: filter by project
+			if a.cvUpdateBadgeButton(c, p) { // the update, an icon after More
+				f.need += footGap + iconBtn
+				f.icons += footGap + iconBtn
+			}
+		})
 		host, known := a.rcFootHost() // sb_foot_computer.go
 		hosts := known && !host.off
 		q, w := a.quotaHere(), row.LayoutBounds().W
@@ -513,6 +515,8 @@ func (a *App) threadRow(c *ui.Context, p *theme.Palette, t *api.Thread, collapse
 	}
 	glide, under := a.sbGlideRow(row, active)
 	switch {
+	case touchMode() && touchPressed(row):
+		row.Background(p.Primary.Alpha(.15))
 	case under: // the list's sliding selection (mg_glide.go)
 	case active && !glide:
 		sbOnLook(row, p) // Magpie's open page: a card lifted by --seg-edge
@@ -550,7 +554,7 @@ func (a *App) threadRow(c *ui.Context, p *theme.Palette, t *api.Thread, collapse
 		titleLine := func() {
 			var arrow func()
 			kids := a.leadHub().nest.kids[id]
-			if kids > 0 { // lead_nest.go: a lead folds its threads
+			if kids > 0 && !touchMode() { // lead_nest.go: a lead folds its threads
 				arrow = func() {
 					var over bool
 					foldClicked, over = a.sbNestFold(c, id, kids, fg)
@@ -602,7 +606,7 @@ func (a *App) threadRow(c *ui.Context, p *theme.Palette, t *api.Thread, collapse
 				lit = a.sbLamp(c, p, row, tt, id, fg, active || sideActive || menuOpen) // sidebar_lamp.go
 				lit.lightAll(marks...)
 				a.gwcRedact(tt, fg, gwcBar)
-				if !menuOpen && !(a.sb.sz.rowOpen && a.sb.sz.rowMenu == id) { // a menu over the row: no card beside it
+				if !touchMode() && !menuOpen && !(a.sb.sz.rowOpen && a.sb.sz.rowMenu == id) { // a menu over the row: no card beside it
 					a.ux29Card(c, pageP, row, t, title) // ux29_hovercard.go: T3Code's ThreadHoverCard
 				}
 				a.sbProjectTag(c, p, t) // sidebar_projname.go
@@ -625,6 +629,20 @@ func (a *App) threadRow(c *ui.Context, p *theme.Palette, t *api.Thread, collapse
 			})
 		} else {
 			titleLine()
+		}
+		if touchMode() {
+			if renaming {
+				return
+			}
+			if jump > 0 {
+				ux3Badge(c, p, jump)
+			} else {
+				if n := a.leadHub().nest.kids[id]; n > 0 {
+					foldClicked, _ = a.sbNestFold(c, id, n, fg)
+				}
+				delClicked = a.sbTouchThreadEnd(c, p, id, title, a.threadUnread(id), nil)
+			}
+			return
 		}
 		split := !a.sbBusy(id) && a.sbInSplit(id)
 		end := jump > 0 || show && !split || a.sbBusy(id) || a.threadUnread(id) && !(split && hovered)
@@ -686,7 +704,7 @@ func (a *App) sbRenameInput(c *ui.Context, p *theme.Palette, id, title string, f
 	if a.sb.renameFor != id {
 		a.sb.renameFor, a.sb.renameOrig = id, a.renameText
 	}
-	in := ui.TextInputBase(c.Key("sbRename"), &a.renameText).PlainSelection().AutoFocus().Grow(1).Height(16.25).
+	in := ui.TextInputBase(c.Key("sbRename"), &a.renameText).PlainSelection().AutoFocus().Grow(1).Height(sbTouchTarget(16.25)).
 		TextColor(fg).FontSize(textSm).LineHeight(lhSm).FontWeight(500)
 	focused := in.Focused()
 	switch {
@@ -730,6 +748,9 @@ func (a *App) deleteButton(c *ui.Context, p *theme.Palette, id string) bool {
 	} else {
 		b = ui.ButtonBase(c.Key("sbDel")).Height(22).Radius(radiusMd).AlignItems(ui.Center).Justify(ui.Center).Shrink(0)
 	}
+	if touchMode() {
+		b.Height(sbTouchButton).MinWidth(sbTouchButton).Justify(ui.Center)
+	}
 	mpFadePresence(b, rowDuration) // mp_tips.go: opacity-0 → group-hover:opacity-100, 200ms
 	hovered := b.Hovered()
 	if !armed {
@@ -742,7 +763,7 @@ func (a *App) deleteButton(c *ui.Context, p *theme.Palette, id string) bool {
 			ui.Icon(c, luCircleX).Size(14, 14).TextColor(col)
 		})
 	}
-	if armed && !hovered && a.armedHovered {
+	if !touchMode() && armed && !hovered && a.armedHovered {
 		a.armedDelete, a.armedHovered = "", false
 		return false
 	}
@@ -752,7 +773,7 @@ func (a *App) deleteButton(c *ui.Context, p *theme.Palette, id string) bool {
 	if !b.Clicked() {
 		return false
 	}
-	if armed || c.Modifiers()&ui.Shift != 0 {
+	if armed || !touchMode() && c.Modifiers()&ui.Shift != 0 {
 		a.armedDelete = ""
 		a.sbDeleteRow(id)
 		return true
@@ -770,7 +791,7 @@ func (a *App) deleteButton(c *ui.Context, p *theme.Palette, id string) bool {
 func sbArmedDelete(c *ui.Context, p *theme.Palette) ui.Element {
 	confirm := i18n.T("common.confirmDelete", "Click again to confirm")
 	b := ui.ButtonBase(c.Key("sbDel")).Height(22).AlignItems(ui.Center).Shrink(0).Label(confirm).Tooltip(confirm)
-	hovered, down := b.Hovered(), b.Pressed()
+	hovered, down := b.Hovered(), touchPressed(b)
 	return b.Children(func() {
 		pill := ui.Row(c.Key("pill")).Height(sbArmedH).Padding(0, 7).Radius(sbArmedRadius).AlignItems(ui.Center)
 		bg, fg := p.Destructive.Alpha(0.12), p.Destructive // --red-soft
@@ -801,14 +822,14 @@ func (a *App) selectBar(c *ui.Context, p *theme.Palette, vis []int) {
 			n++
 		}
 	}
-	ui.Row(c).Height(26).Shrink(0).Padding(0, 3.25).Margin(0, 0, 6.5, 0).Gap(3.25).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Height(sbTouchTarget(26)).Shrink(0).Padding(0, 3.25).Margin(0, 0, 6.5, 0).Gap(3.25).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, i18n.T("sidebar.selectionMode.selected", "{{count}} selected", "count", n)).FontSize(textSm).LineHeight(lhSm).TextColor(p.MutedForeground).Grow(1).TextAlign(ui.Start).
 			MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0) // one line: the buttons keep their size
 		a.sbSelFavButton(c, p)
 		if a.sbSelDelButton(c, p, n) {
 			a.sb.batch = true
 		}
-		x := ghostIcon{w: iconBtn, h: 26, radius: radiusXl, icon: iconSize, fg: p.Foreground}.build(c, p, sbIX, i18n.T("common.cancel", "Cancel"))
+		x := ghostIcon{w: sbTouchTarget(iconBtn), h: sbTouchTarget(26), radius: radiusXl, icon: iconSize, fg: p.Foreground}.build(c, p, sbIX, i18n.T("common.cancel", "Cancel"))
 		if x.Clicked() {
 			a.sbLeaveSelect()
 		}
@@ -824,9 +845,9 @@ func (a *App) sbSelectRow(c *ui.Context, p *theme.Palette, t *api.Thread) {
 	x := a.sbExtraOf(id)
 	x.partner = "" // the selection row shows only the waiting lines
 	if x.any() {
-		row.MinHeight(29.3).PaddingY(6.5)
+		row.MinHeight(sbTouchHeight(29.3)).PaddingY(6.5)
 	} else {
-		row.Height(29.3)
+		row.Height(sbTouchHeight(29.3))
 	}
 	switch {
 	case on:
