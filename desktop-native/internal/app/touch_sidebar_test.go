@@ -100,6 +100,64 @@ func TestTouchSidebarActions(t *testing.T) {
 	}
 }
 
+// A touch row centers its text beside the 44pt More button. Its connector
+// should still point at the title when a pending request adds another line.
+func TestTouchSidebarNestedRows(t *testing.T) {
+	touchSidebarSetup(t)
+	old := sbWaitingCounts
+	t.Cleanup(func() { sbWaitingCounts = old })
+	sbWaitingCounts = func(_ *App, id string) (int, int) {
+		if id == "t2" {
+			return 1, 0
+		}
+		return 0, 0
+	}
+	for _, mode := range []string{"simple", "project"} {
+		t.Run(mode, func(t *testing.T) {
+			a, _ := tlApp(3, 0)
+			t.Cleanup(a.Close)
+			a.sidebarMode = mode
+			a.sbInit()
+			n := &a.leadHub().nest
+			n.depth = map[string]int{"t1": 1, "t2": 1}
+			n.line = map[string]sbNestLine{"t1": {on: true, first: true}, "t2": {on: true, last: true}}
+			p := theme.Light()
+			tt := ui.NewTester(func(c *ui.Context) {
+				ui.Column(c).Width(320).Background(p.Background).Children(func() {
+					for i := range a.threads {
+						th := &a.threads[i]
+						if mode == "simple" {
+							a.threadRow(c, p, th, false)
+							continue
+						}
+						mark := sbNestMark{depth: n.depth[th.ID], line: n.line[th.ID]}
+						ui.Column(c.Key(th.ID)).FillWidth().Margin(0, 0, 1, 0).Children(func() {
+							a.sbProjRow(c, p, &sbProjItem{key: th.ID, nest: mark}, th)
+						})
+					}
+				})
+			}, 360, 240)
+			tt.SetScale(2)
+			tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+			tt.Frame()
+			tt.Frame()
+			var titles [3]ui.Rect
+			for i, th := range a.threads {
+				touchSidebarMore(t, tt, th.Title)
+				for _, r := range tt.FindAll(th.Title) {
+					if r.X > titles[i].X {
+						titles[i] = r
+					}
+				}
+				if titles[i].H == 0 || titles[i].H >= sbTouchRow {
+					t.Fatalf("missing title for %s", th.ID)
+				}
+			}
+			nestTreeDrawn(t, tt.Image(), sbTouchRow/2-sbNestStem+1, titles[0], titles[1:]...)
+		})
+	}
+}
+
 func TestTouchSidebarHerdr(t *testing.T) {
 	touchSidebarSetup(t)
 	l := newHdsCullList(t, 60, hdsCullMargin)

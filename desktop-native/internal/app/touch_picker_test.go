@@ -46,6 +46,44 @@ func pickerTap(tt *ui.Tester, x, y float32) {
 	tt.Frame()
 }
 
+// An @ mention and a file in the chat's folder can have the same name.
+// Both rows need their own hit target, even after a cancelled gesture.
+func TestTouchPickerMentionAndFile(t *testing.T) {
+	a := pickerTestApp(t)
+	var d hdcDraft
+	matches := []herdr.SlashCommand{{Name: "review", Source: "command"}, {Name: "review", Source: herdr.SourceFile}}
+	var picks []string
+	tt := ui.NewTester(func(c *ui.Context) {
+		anchor := ui.Box(c.Key("input")).Absolute().Left(20).Top(340).Size(320, 48)
+		a.hdcSlashPicker(c, theme.Light(), &d, anchor, matches, true, "@", func(cmd herdr.SlashCommand) {
+			picks = append(picks, cmd.Source)
+		})
+	}, 400, 420)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.SetRendering(false)
+	tt.Frame()
+	tt.Frame()
+	var rows []ui.Rect
+	for _, r := range tt.FindAll("@review") {
+		if r.H >= touchTarget && r.W >= touchTarget {
+			rows = append(rows, r)
+		}
+	}
+	if len(rows) != 2 || rows[0].Y+rows[0].H > rows[1].Y {
+		t.Fatalf("expected two separate touch targets, got %+v", rows)
+	}
+	x, y := cmpCardsCenter(rows[0])
+	tt.TouchBegin(x, y)
+	tt.TouchCancel()
+	tt.Frame()
+	for i, row := range rows {
+		pickerTap(tt, row.X+row.W-8, row.Y+row.H/2)
+		if len(picks) != i+1 || picks[i] != matches[i].Source {
+			t.Fatalf("tap on %s picked %v", matches[i].Source, picks)
+		}
+	}
+}
+
 func TestTouchPickerHerdr(t *testing.T) {
 	a := pickerTestApp(t)
 	var s hdsPicker
